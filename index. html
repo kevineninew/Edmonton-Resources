@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Find community resources in Edmonton - Food banks, shelters, healthcare, mental health services, and more. AR 360° view with Google Maps integration.">
+  <meta name="keywords" content="Edmonton, community resources, food banks, shelters, healthcare, social services">
+  <meta name="author" content="Edmonton Community Resources">
+  <title>Edmonton Community Resources 🏒</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Favicon -->
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏒</text></svg>">
+  
+  <!-- PWA Manifest -->
+  <link rel="manifest" href="data:application/json,{%22name%22:%22Edmonton%20Resources%22,%22short_name%22:%22YEG%20Resources%22,%22start_url%22:%22.%22,%22display%22:%22standalone%22,%22background_color%22:%22%23041E42%22,%22theme_color%22:%22%23FF4C00%22}">
+  <meta name="theme-color" content="#041E42">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  
+  <style>
+    body { 
+      margin: 0; 
+      padding: 0; 
+      overflow-x: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    
+    /* Loading screen */
+    .loading-screen {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: linear-gradient(135deg, #041E42 0%, #00205B 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      color: white;
+    }
+    .loading-screen.hidden {
+      display: none;
+    }
+    .spinner {
+      border: 4px solid rgba(255, 76, 0, 0.1);
+      border-left-color: #FF4C00;
+      border-radius: 50%;
+      width: 50px;
+      height: 50px;
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body>
+  <!-- Loading Screen -->
+  <div id="loading-screen" class="loading-screen">
+    <div style="font-size: 60px; margin-bottom: 20px;">🏒</div>
+    <div class="spinner"></div>
+    <p style="margin-top: 20px; font-size: 18px;">Loading Edmonton Resources...</p>
+  </div>
+
+  <!-- App Container -->
+  <div id="root"></div>
+
+  <!-- 
+    ============================================
+    IMPORTANT: SETUP INSTRUCTIONS
+    ============================================
+    
+    STEP 1: GET GOOGLE MAPS API KEY
+    1. Go to: https://console.cloud.google.com/
+    2. Create a new project called "Edmonton Resources"
+    3. Enable these APIs:
+       - Maps JavaScript API
+       - Street View API
+    4. Create an API key
+    5. Enable billing (you get $200/month FREE credit)
+    
+    STEP 2: ADD YOUR API KEY
+    - Find "YOUR_GOOGLE_MAPS_API_KEY" below (line ~70)
+    - Replace it with your actual API key
+    
+    STEP 3: DEPLOY
+    - Save this file as index.html
+    - Go to https://app.netlify.com/drop
+    - Drag and drop this file
+    - Done! Your app is live!
+    
+    ============================================
+  -->
+
+  <script type="module">
+    import React, { useState, useEffect, useRef } from 'https://esm.sh/react@18.2.0';
+    import ReactDOM from 'https://esm.sh/react-dom@18.2.0/client';
+    import * as LucideIcons from 'https://esm.sh/lucide-react@0.263.1';
+
+    const { MapPin, Phone, Clock, Filter, Search, Menu, X, Heart, AlertCircle, Globe, Star, Navigation, List, Compass, Eye, Satellite, Moon } = LucideIcons;
+
+    // ============================================
+    // REPLACE THIS WITH YOUR GOOGLE MAPS API KEY
+    // ============================================
+    const GOOGLE_MAPS_API_KEY = 'YOUR_GOOGLE_MAPS_API_KEY';
+    // ============================================
+
+    const resourcesData = [
+      { id: 1, name: "Edmonton Food Bank", category: "Food Banks", address: "11425 120 St NW, Edmonton, AB", phone: "(780) 425-4190", hours: "Mon-Fri 9AM-4PM", description: "Emergency food hampers for individuals and families", lat: 53.5721, lng: -113.5448, eligibility: "Photo ID required", services: ["Food hampers", "School supplies"], languages: ["English", "Spanish"], rating: 4.5 },
+      { id: 2, name: "Hope Mission", category: "Soup Kitchens", address: "9908 105 Ave NW, Edmonton, AB", phone: "(780) 422-2018", hours: "Meals: 7AM, 12PM, 5PM", description: "Free meals, emergency shelter, recovery programs", lat: 53.5441, lng: -113.4983, eligibility: "No requirements", services: ["Hot meals", "Emergency shelter"], languages: ["English", "Cree"], rating: 4.7 },
+      { id: 3, name: "Bissell Centre", category: "Food Pantries", address: "10527 96 St NW, Edmonton, AB", phone: "(780) 423-2285", hours: "Mon-Fri 8:30AM-4:30PM", description: "Community support and food programs", lat: 53.5511, lng: -113.4935, eligibility: "Low-income families", services: ["Food bank", "Community programs"], languages: ["English", "French"], rating: 4.6 },
+      { id: 4, name: "Mustard Seed", category: "Soup Kitchens", address: "10635 96 St NW, Edmonton, AB", phone: "(780) 426-5600", hours: "Mon-Sun 7AM-7PM", description: "Daily meals, clothing, support services", lat: 53.5521, lng: -113.4938, eligibility: "Open to all", services: ["Meals", "Clothing", "Showers"], languages: ["English"], rating: 4.4 },
+      { id: 5, name: "St. Vincent de Paul", category: "Food Banks", address: "10612 124 St NW, Edmonton, AB", phone: "(780) 424-7872", hours: "Mon-Fri 9:30AM-3:30PM", description: "Emergency food assistance", lat: 53.5526, lng: -113.5401, eligibility: "Low income", services: ["Food hampers"], languages: ["English"], rating: 4.3 },
+      { id: 6, name: "Little Brick Soup Co", category: "Soup Kitchens", address: "10775 96 St NW, Edmonton, AB", phone: "(780) 429-3600", hours: "Mon-Fri 12PM-1PM", description: "Free hot lunch with dignity", lat: 53.5536, lng: -113.4940, eligibility: "Everyone welcome", services: ["Hot meals"], languages: ["English"], rating: 4.8 },
+      { id: 7, name: "Old Strathcona Youth Food Bank", category: "Food Banks", address: "10525 Jasper Ave NW, Edmonton, AB", phone: "(780) 433-2434", hours: "Mon, Wed, Fri 1PM-4PM", description: "Food bank for youth and families", lat: 53.5391, lng: -113.4989, eligibility: "Youth 12-24", services: ["Food hampers"], languages: ["English"], rating: 4.5 },
+      { id: 8, name: "Herb Jamieson Centre", category: "Transitional Housing", address: "10014 105A Ave NW, Edmonton, AB", phone: "(780) 424-5073", hours: "24/7 intake", description: "Transitional housing for men", lat: 53.5445, lng: -113.4995, eligibility: "Men 18+", services: ["Housing", "Case management"], languages: ["English"], rating: 4.2 },
+      { id: 9, name: "George Spady Centre", category: "Transitional Housing", address: "10014 105A Ave NW, Edmonton, AB", phone: "(780) 428-4888", hours: "24/7", description: "Supportive housing and detox", lat: 53.5445, lng: -113.4995, eligibility: "Adults in need", services: ["Housing", "Detox"], languages: ["English", "Cree"], rating: 4.1 },
+      { id: 10, name: "Homeward Trust Hub", category: "Affordable Housing", address: "10142 104 St NW, Edmonton, AB", phone: "(780) 944-9035", hours: "Mon-Fri 8:30AM-4:30PM", description: "Housing coordination services", lat: 53.5453, lng: -113.4987, eligibility: "Various programs", services: ["Housing search", "Rent help"], languages: ["English"], rating: 4.4 },
+      { id: 11, name: "Operation Friendship Seniors", category: "Affordable Housing", address: "11728 95 St NW, Edmonton, AB", phone: "(780) 474-5011", hours: "Mon-Fri 9AM-5PM", description: "Affordable housing for Indigenous seniors", lat: 53.5665, lng: -113.4957, eligibility: "Indigenous seniors 55+", services: ["Affordable housing"], languages: ["English", "Cree"], rating: 4.6 },
+      { id: 12, name: "WIN House", category: "Domestic Violence Shelters", address: "Confidential location", phone: "(780) 479-0058", hours: "24/7 crisis line", description: "Emergency shelter for women and children", lat: 53.5444, lng: -113.4909, eligibility: "Women fleeing abuse", services: ["Emergency shelter", "Counseling"], languages: ["English", "French", "Spanish"], hideAddress: true, rating: 4.9 },
+      { id: 13, name: "Lurana Shelter", category: "Domestic Violence Shelters", address: "Confidential location", phone: "(780) 423-2622", hours: "24/7", description: "Emergency shelter for women and children", lat: 53.5500, lng: -113.5100, eligibility: "Women in crisis", services: ["Emergency shelter", "Advocacy"], languages: ["English"], hideAddress: true, rating: 4.8 },
+      { id: 14, name: "Edmonton Humane Society", category: "Pet Shelters", address: "13620 163 St NW, Edmonton, AB", phone: "(780) 491-3517", hours: "Mon-Sun 12PM-6PM", description: "Pet adoption and emergency services", lat: 53.5736, lng: -113.6015, eligibility: "Open to public", services: ["Adoption", "Pet food bank"], languages: ["English"], rating: 4.6 },
+      { id: 15, name: "e4c Financial Services", category: "Rent/Utility Assistance", address: "9204 101 Ave NW, Edmonton, AB", phone: "(780) 424-2870", hours: "Mon-Fri 8:30AM-4:30PM", description: "Emergency financial assistance", lat: 53.5420, lng: -113.5025, eligibility: "Low-income", services: ["Rent help", "Utility support"], languages: ["English"], rating: 4.4 },
+      { id: 16, name: "Catholic Social Services", category: "Rent/Utility Assistance", address: "8212 118 Ave NW, Edmonton, AB", phone: "(780) 471-2250", hours: "Mon-Fri 9AM-4PM", description: "Emergency financial aid", lat: 53.5592, lng: -113.4859, eligibility: "Financial hardship", services: ["Rent", "Utilities"], languages: ["English", "French"], rating: 4.5 },
+      { id: 17, name: "United Way 211", category: "Rent/Utility Assistance", address: "Phone service only", phone: "211", hours: "24/7 hotline", description: "Community service referrals", lat: 53.5444, lng: -113.4909, eligibility: "All Albertans", services: ["Information", "Referrals"], languages: ["English", "150+ languages"], hideAddress: true, rating: 4.8 },
+      { id: 18, name: "Boyle McCauley Health", category: "Medical & Dental Clinics", address: "10628 96 St NW, Edmonton, AB", phone: "(780) 422-7333", hours: "Mon-Fri 8:30AM-4:30PM", description: "Free healthcare and dental", lat: 53.5524, lng: -113.4938, eligibility: "No health card needed", services: ["Primary care", "Dental"], languages: ["English", "Somali", "Arabic"], rating: 4.7 },
+      { id: 19, name: "Norwood Clinic", category: "Medical & Dental Clinics", address: "9516 114 Ave NW, Edmonton, AB", phone: "(780) 471-4484", hours: "Mon-Fri 9AM-5PM", description: "Free primary healthcare", lat: 53.5611, lng: -113.4952, eligibility: "No health card needed", services: ["Primary care"], languages: ["English", "Somali"], rating: 4.6 },
+      { id: 20, name: "Bent Arrow Healing", category: "Mental Health Centers", address: "11648 85 St NW, Edmonton, AB", phone: "(780) 481-3451", hours: "Mon-Fri 8:30AM-4:30PM", description: "Indigenous mental health support", lat: 53.5654, lng: -113.4723, eligibility: "Indigenous peoples", services: ["Counseling", "Cultural programs"], languages: ["English", "Cree", "Dene"], rating: 4.8 },
+      { id: 21, name: "Distress Line", category: "Mental Health Centers", address: "Phone service only", phone: "(780) 482-4357", hours: "24/7", description: "24/7 crisis support", lat: 53.5444, lng: -113.4909, eligibility: "Anyone in distress", services: ["Crisis counseling"], languages: ["English"], hideAddress: true, rating: 4.9 },
+      { id: 22, name: "Streetworks", category: "HIV/STI Testing", address: "10527 96 St NW, Edmonton, AB", phone: "(780) 244-8808", hours: "Mon-Fri 9AM-5PM", description: "Harm reduction and testing", lat: 53.5511, lng: -113.4935, eligibility: "Free and confidential", services: ["HIV testing", "Harm reduction"], languages: ["English"], rating: 4.7 },
+      { id: 23, name: "Boyle Street Services", category: "Hygiene Services", address: "10116 105 Ave NW, Edmonton, AB", phone: "(780) 424-4106", hours: "Mon-Fri 8AM-4PM", description: "Showers, laundry, meals, healthcare", lat: 53.5446, lng: -113.5001, eligibility: "No requirements", services: ["Showers", "Laundry", "Meals"], languages: ["English", "Cree"], rating: 4.8 },
+      { id: 24, name: "Suit Yourself", category: "Clothing Resources", address: "9649 105A Ave NW, Edmonton, AB", phone: "(780) 428-2222", hours: "By appointment", description: "Professional interview clothing", lat: 53.5439, lng: -113.4967, eligibility: "Job interview scheduled", services: ["Professional clothing"], languages: ["English"], rating: 4.7 },
+      { id: 25, name: "Student Legal Services", category: "Free Legal Clinics", address: "11036 88 Ave NW, Edmonton, AB", phone: "(780) 492-2226", hours: "Mon-Fri 9AM-4PM", description: "Free legal advice", lat: 53.5208, lng: -113.5106, eligibility: "Low-income", services: ["Legal advice", "Representation"], languages: ["English"], rating: 4.8 },
+      { id: 26, name: "Terra Centre for Teen Parents", category: "Education & Employment", address: "9304 111 Ave NW, Edmonton, AB", phone: "(780) 428-3772", hours: "Mon-Fri 8:30AM-4:30PM", description: "Education for teen parents", lat: 53.5508, lng: -113.5039, eligibility: "Teen parents 14-21", services: ["High school", "Childcare"], languages: ["English"], rating: 4.9 },
+      { id: 27, name: "NorQuest College Skills", category: "Job Training Programs", address: "10215 108 St NW, Edmonton, AB", phone: "(780) 644-6000", hours: "Mon-Fri 8AM-4:30PM", description: "Free job training", lat: 53.5481, lng: -113.4975, eligibility: "Income-qualified", services: ["Job training", "Resume help"], languages: ["English", "French"], rating: 4.6 },
+      { id: 28, name: "iHuman Youth Society", category: "Life Skills Training", address: "9540 102 Ave NW, Edmonton, AB", phone: "(780) 421-8811", hours: "Mon-Fri 9AM-5PM", description: "Youth support and life skills", lat: 53.5437, lng: -113.4952, eligibility: "Youth 12-24", services: ["Counseling", "Life skills"], languages: ["English"], rating: 4.7 },
+      { id: 29, name: "YESS", category: "Homeless Resources", address: "10010 107A Ave NW, Edmonton, AB", phone: "(780) 468-7070", hours: "24/7", description: "Youth emergency shelter", lat: 53.5459, lng: -113.4991, eligibility: "Youth 12-24", services: ["Emergency shelter", "Support"], languages: ["English"], rating: 4.7 },
+      { id: 30, name: "Edmonton Immigrant Services", category: "Education & Employment", address: "10720 113 St NW, Edmonton, AB", phone: "(780) 474-8445", hours: "Mon-Fri 8:30AM-5PM", description: "Settlement and employment services", lat: 53.5540, lng: -113.5183, eligibility: "Immigrants and refugees", services: ["Employment", "Settlement"], languages: ["English", "Multiple"], rating: 4.7 }
+    ];
+
+    const categories = [
+      "All Resources", "Food Banks", "Soup Kitchens", "Food Pantries", "Transitional Housing",
+      "Domestic Violence Shelters", "Pet Shelters", "Rent/Utility Assistance", "Affordable Housing",
+      "Medical & Dental Clinics", "Mental Health Centers", "HIV/STI Testing", "Clothing Resources",
+      "Free Legal Clinics", "Hygiene Services", "Homeless Resources", "Education & Employment",
+      "Job Training Programs", "Life Skills Training"
+    ];
+
+    const MAP_STYLES = {
+      dark: [
+        { elementType: "geometry", stylers: [{ color: "#041E42" }] },
+        { elementType: "labels.text.stroke", stylers: [{ color: "#041E42" }] },
+        { elementType: "labels.text.fill", stylers: [{ color: "#FF4C00" }] },
+        { featureType: "administrative.locality", elementType: "labels.text.fill", stylers: [{ color: "#FF4C00" }] },
+        { featureType: "poi", elementType: "labels.text.fill", stylers: [{ color: "#CF4520" }] },
+        { featureType: "poi.park", elementType: "geometry", stylers: [{ color: "#00205B" }] },
+        { featureType: "poi.park", elementType: "labels.text.fill", stylers: [{ color: "#FF8C00" }] },
+        { featureType: "road", elementType: "geometry", stylers: [{ color: "#00205B" }] },
+        { featureType: "road", elementType: "geometry.stroke", stylers: [{ color: "#FF4C00" }] },
+        { featureType: "road.highway", elementType: "geometry", stylers: [{ color: "#CF4520" }] },
+        { featureType: "road.highway", elementType: "geometry.stroke", stylers: [{ color: "#FF4C00" }] },
+        { featureType: "water", elementType: "geometry", stylers: [{ color: "#000814" }] },
+        { featureType: "water", elementType: "labels.text.fill", stylers: [{ color: "#00205B" }] }
+      ]
+    };
+
+    function App() {
+      const [view, setView] = useState('list');
+      const [mapStyle, setMapStyle] = useState('dark');
+      const [selectedCategory, setSelectedCategory] = useState('All Resources');
+      const [searchTerm, setSearchTerm] = useState('');
+      const [selectedResource, setSelectedResource] = useState(null);
+      const [showFilters, setShowFilters] = useState(false);
+      const [showMenu, setShowMenu] = useState(false);
+      const [favorites, setFavorites] = useState([]);
+      const [userLocation, setUserLocation] = useState({ lat: 53.5444, lng: -113.4909 });
+      const [sortBy, setSortBy] = useState('distance');
+      const [userHeading, setUserHeading] = useState(0);
+      const [nearbyResources, setNearbyResources] = useState([]);
+      const [mapsLoaded, setMapsLoaded] = useState(false);
+
+      useEffect(() => {
+        // Load Google Maps
+        if (GOOGLE_MAPS_API_KEY !== 'YOUR_GOOGLE_MAPS_API_KEY') {
+          const script = document.createElement('script');
+          script.src = `https://maps.googleapis.com/maps/api/js?key=${GOOGLE_MAPS_API_KEY}&libraries=places`;
+          script.async = true;
+          script.onload = () => setMapsLoaded(true);
+          document.head.appendChild(script);
+        }
+
+        // Get user location
+        if (navigator.geolocation) {
+          navigator.geolocation.getCurrentPosition(
+            (position) => {
+              setUserLocation({
+                lat: position.coords.latitude,
+                lng: position.coords.longitude
+              });
+            },
+            () => console.log('Using default Edmonton location')
+          );
+        }
+
+        // Device orientation for AR
+        if (window.DeviceOrientationEvent) {
+          window.addEventListener('deviceorientation', handleOrientation);
+        }
+
+        // Hide loading screen
+        setTimeout(() => {
+          document.getElementById('loading-screen').classList.add('hidden');
+        }, 1000);
+
+        return () => {
+          window.removeEventListener('deviceorientation', handleOrientation);
+        };
+      }, []);
+
+      const handleOrientation = (event) => {
+        if (event.alpha !== null) {
+          setUserHeading(event.alpha);
+        }
+      };
+
+      const calculateDistance = (lat1, lng1, lat2, lng2) => {
+        const R = 6371;
+        const dLat = (lat2 - lat1) * Math.PI / 180;
+        const dLng = (lng2 - lng1) * Math.PI / 180;
+        const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                  Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                  Math.sin(dLng/2) * Math.sin(dLng/2);
+        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+        return R * c;
+      };
+
+      const calculateBearing = (lat1, lng1, lat2, lng2) => {
+        const dLng = (lng2 - lng1) * Math.PI / 180;
+        const y = Math.sin(dLng) * Math.cos(lat2 * Math.PI / 180);
+        const x = Math.cos(lat1 * Math.PI / 180) * Math.sin(lat2 * Math.PI / 180) -
+                  Math.sin(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.cos(dLng);
+        const bearing = Math.atan2(y, x) * 180 / Math.PI;
+        return (bearing + 360) % 360;
+   
